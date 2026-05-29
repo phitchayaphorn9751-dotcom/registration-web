@@ -135,37 +135,7 @@ export function DashboardView({ user, checkins = {}, stations, onOpenScanner, on
         </div>
       </div>
 
-      {!eligible ? (
-        <div className="rounded-2xl p-4 flex items-center gap-3"
-          style={{ background: THEME.bgSoft, border: `2px dashed ${THEME.border}` }}>
-          <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
-            style={{ background: THEME.purpleBg, color: THEME.purple }}>
-            <Gift size={20} />
-          </div>
-          <div className="flex-1">
-            <div className="font-bold text-sm">ขาดอีก {remaining} ฐานเพื่อรับสิทธิ์!</div>
-            <div className="text-xs mt-0.5" style={{ color: THEME.slate }}>
-              กรุณาสแกนคิวอาร์โค้ดประจำฐานและทำแบบประเมินความพึงพอใจ
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="rounded-2xl p-4 flex items-center gap-3"
-          style={{ background: THEME.emeraldBg + '80', border: `1px solid ${THEME.emerald}40` }}>
-          <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
-            style={{ background: THEME.emerald, color: '#fff' }}>
-            <Sparkles size={20} />
-          </div>
-          <div className="flex-1">
-            <div className="font-bold text-sm" style={{ color: '#065F46' }}>✨ ยินดีด้วย! คุณได้รับสิทธิ์ลุ้นรางวัลแล้ว ✨</div>
-            <div className="text-xs mt-0.5" style={{ color: '#047857' }}>
-              ชื่อคุณเข้าไปอยู่ในระบบสำหรับแรนดอมสุ่มรางวัลใหญ่จากทางผู้บริหารเรียบร้อยแล้ว
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ✨ ปุ่มสแกน - กลม FAB style เน้นชัด */}
+      {/* ✨ ปุ่มสแกน - กลม FAB style */}
       <div className="flex flex-col items-center py-2">
         <button onClick={onOpenScanner}
           className="rounded-full flex items-center justify-center text-white hover:scale-105 active:scale-95 transition-all relative group"
@@ -176,11 +146,10 @@ export function DashboardView({ user, checkins = {}, stations, onOpenScanner, on
             boxShadow: `0 12px 32px ${THEME.orange}60, 0 4px 12px ${THEME.orange}40`,
             border: `4px solid ${THEME.amber}`
           }}>
-          {/* Pulse ring animation */}
+          {/* Pulse ring */}
           <div className="absolute inset-0 rounded-full animate-ping opacity-30"
             style={{ background: THEME.orange, animationDuration: '2s' }} />
 
-          {/* Inner content */}
           <div className="relative z-10 flex flex-col items-center justify-center gap-1">
             <QrCode size={48} strokeWidth={2.5} />
             <div className="text-sm font-extrabold tracking-tight"
