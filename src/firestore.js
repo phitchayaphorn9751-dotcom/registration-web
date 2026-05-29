@@ -1,0 +1,253 @@
+// src/firestore.js
+import {
+  doc, setDoc, updateDoc, getDoc, addDoc, deleteDoc,
+  collection, onSnapshot, query, where, getDocs, limit,
+  runTransaction, serverTimestamp, orderBy
+} from 'firebase/firestore';
+import { db } from './firebase';
+import { STATIONS } from './config';
+
+async function getNextUserId() {
+  const counterRef = doc(db, 'counters', 'users');
+  const nextNum = await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(counterRef);
+    let current = 0;
+    if (snap.exists()) current = snap.data().count || 0;
+    const next = current + 1;
+    transaction.set(counterRef, { count: next });
+    return next;
+  });
+  return 'H-' + String(nextNum).padStart(5, '0');
+}
+
+export async function seedStationsIfNeeded() {
+  let createdCount = 0;
+  for (const st of STATIONS) {
+    try {
+      const ref = doc(db, 'stations', String(st.id));
+      const existing = await getDoc(ref);
+      if (!existing.exists()) {
+        await setDoc(ref, {
+          id: st.id,
+          name: st.name,
+          color: st.color,
+          icon: st.icon,
+          desc: st.desc,
+          totalCheckins: 0,
+          avgRating: 0,
+          ratingSum: 0,
+          lastUpdated: new Date().toISOString()
+        });
+        createdCount++;
+      }
+    } catch (e) {
+      console.error(`Failed to seed station ${st.id}:`, e);
+    }
+  }
+  return createdCount;
+}
+
+export function subscribeToStations(callback) {
+  return onSnapshot(collection(db, 'stations'), (snap) => {
+    const stations = snap.docs
+      .map(d => d.data())
+      .sort((a, b) => a.id - b.id);
+    callback(stations);
+  });
+}
+
+export async function updateStation(stationId, updates) {
+  const allowed = {};
+  if (updates.name !== undefined) allowed.name = String(updates.name).trim();
+  if (updates.icon !== undefined) allowed.icon = String(updates.icon).trim();
+  if (updates.desc !== undefined) allowed.desc = String(updates.desc).trim();
+  if (updates.color !== undefined) allowed.color = String(updates.color).trim();
+  allowed.lastUpdated = new Date().toISOString();
+
+  await updateDoc(doc(db, 'stations', String(stationId)), allowed);
+}
+
+export async function isPhoneRegistered(phone) {
+  const cleanPhone = phone.replace(/-/g, '').trim();
+  const q = query(collection(db, 'users'), where('phone', '==', cleanPhone), limit(1));
+  const snap = await getDocs(q);
+  return !snap.empty;
+}
+
+export async function registerUserToFirestore(data) {
+  const exists = await isPhoneRegistered(data.phone);
+  if (exists) throw new Error('PHONE_DUPLICATE');
+
+  const userId = await getNextUserId();
+  const userData = {
+    ...data,
+    id: userId,
+    registeredAt: new Date().toISOString()
+  };
+  await setDoc(doc(db, 'users', userId), userData);
+
+  // ✨ ใช้ sessionStorage แทน localStorage - ปิด browser แล้วหายเอง
+  sessionStorage.setItem('currentUserId', userId);
+  return userData;
+}
+
+export async function loadCurrentUser() {
+  // ✨ อ่านจาก sessionStorage (ปิด browser แล้วหาย)
+  const userId = sessionStorage.getItem('currentUserId');
+  if (!userId) return null;
+  const snap = await getDoc(doc(db, 'users', userId));
+  return snap.exists() ? snap.data() : null;
+}
+
+export async function loginByPhone(phone) {
+  const cleanPhone = phone.replace(/-/g, '').trim();
+  const q = query(collection(db, 'users'), where('phone', '==', cleanPhone), limit(1));
+  const snap = await getDocs(q);
+  if (snap.empty) return null;
+  const userData = snap.docs[0].data();
+
+  // ✨ ใช้ sessionStorage
+  sessionStorage.setItem('currentUserId', userData.id);
+  return userData;
+}
+
+export function subscribeToUser(userId, callback) {
+  return onSnapshot(doc(db, 'users', userId), (snap) => {
+    if (snap.exists()) callback(snap.data());
+  });
+}
+
+export function subscribeToAllUsers(callback) {
+  return onSnapshot(collection(db, 'users'), (snap) => {
+    callback(snap.docs.map(d => d.data()));
+  });
+}
+
+export function logoutUser() {
+  // ✨ ลบจาก sessionStorage + localStorage (เผื่อมี cached เก่า)
+  sessionStorage.removeItem('currentUserId');
+  localStorage.removeItem('currentUserId');
+}
+
+export async function saveCheckinToFirestore(user, stationId, rating, comment = '') {
+  const stationRef = doc(db, 'stations', String(stationId));
+
+  const existingQ = query(
+    collection(db, 'checkins'),
+    where('userId', '==', user.id),
+    where('stationId', '==', stationId),
+    limit(1)
+  );
+  const existingSnap = await getDocs(existingQ);
+  const existingDoc = existingSnap.docs[0];
+  const isUpdate = !!existingDoc;
+  const oldRating = isUpdate ? existingDoc.data().rating : 0;
+
+  await runTransaction(db, async (transaction) => {
+    const stationSnap = await transaction.get(stationRef);
+    if (!stationSnap.exists()) {
+      throw new Error('STATION_NOT_FOUND');
+    }
+    const station = stationSnap.data();
+
+    let newCount, newSum;
+    if (isUpdate) {
+      newCount = station.totalCheckins;
+      newSum = (station.ratingSum || 0) - oldRating + rating;
+    } else {
+      newCount = (station.totalCheckins || 0) + 1;
+      newSum = (station.ratingSum || 0) + rating;
+    }
+    const newAvg = newCount > 0 ? newSum / newCount : 0;
+
+    transaction.update(stationRef, {
+      totalCheckins: newCount,
+      ratingSum: newSum,
+      avgRating: newAvg,
+      lastUpdated: new Date().toISOString()
+    });
+
+    const checkinData = {
+      userId: user.id,
+      userName: user.name || '',
+      userPhone: user.phone || '',
+      userRole: user.role || '',
+      stationId: stationId,
+      stationName: station.name || '',
+      rating: rating,
+      comment: comment.trim(),
+      time: new Date().toISOString()
+    };
+
+    if (isUpdate) {
+      transaction.update(doc(db, 'checkins', existingDoc.id), {
+        rating: rating,
+        comment: comment.trim(),
+        time: new Date().toISOString()
+      });
+    } else {
+      const newCheckinRef = doc(collection(db, 'checkins'));
+      transaction.set(newCheckinRef, { ...checkinData, id: newCheckinRef.id });
+    }
+  });
+}
+
+export function subscribeToUserCheckins(userId, callback) {
+  const q = query(collection(db, 'checkins'), where('userId', '==', userId));
+  return onSnapshot(q, (snap) => {
+    const checkinsMap = {};
+    snap.docs.forEach(d => {
+      const c = d.data();
+      checkinsMap[`station_${c.stationId}`] = {
+        rating: c.rating,
+        comment: c.comment,
+        time: c.time,
+        id: c.id
+      };
+    });
+    callback(checkinsMap);
+  });
+}
+
+export function subscribeToAllCheckins(callback) {
+  return onSnapshot(collection(db, 'checkins'), (snap) => {
+    callback(snap.docs.map(d => ({ ...d.data(), docId: d.id })));
+  });
+}
+
+export async function recomputeStationStats(stationId) {
+  const q = query(collection(db, 'checkins'), where('stationId', '==', stationId));
+  const snap = await getDocs(q);
+
+  const usersSnap = await getDocs(collection(db, 'users'));
+  const validUserIds = new Set(usersSnap.docs.map(d => d.id));
+
+  const validRatings = [];
+  const orphanDocs = [];
+
+  snap.docs.forEach(d => {
+    const data = d.data();
+    if (validUserIds.has(data.userId)) {
+      validRatings.push(data.rating);
+    } else {
+      orphanDocs.push(d.ref);
+    }
+  });
+
+  for (const ref of orphanDocs) {
+    await deleteDoc(ref);
+  }
+
+  const count = validRatings.length;
+  const sum = validRatings.reduce((a, b) => a + b, 0);
+  const avg = count > 0 ? sum / count : 0;
+
+  await updateDoc(doc(db, 'stations', String(stationId)), {
+    totalCheckins: count,
+    ratingSum: sum,
+    avgRating: avg,
+    lastUpdated: new Date().toISOString()
+  });
+
+  return { count, sum, avg, removedOrphans: orphanDocs.length };
+}
