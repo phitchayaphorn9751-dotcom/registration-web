@@ -55,22 +55,11 @@ export function WelcomeView({ onRegister, onLogin }) {
         </div>
       </div>
 
-      <div className="rounded-2xl sm:rounded-3xl p-5 sm:p-8 mb-3 card-shadow-lg" style={{ background: THEME.bgSoft, border: `1px solid ${THEME.border}` }}>
-        <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-5">
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-white shrink-0" style={{ background: THEME.orange }}>
-            <UserPlus size={22} />
-          </div>
-          <div>
-            <div className="font-bold text-base sm:text-lg">เริ่มต้นใช้งาน</div>
-            <div className="text-xs sm:text-sm" style={{ color: THEME.slate }}>กรุณาลงทะเบียนก่อนเข้าร่วมกิจกรรม</div>
-          </div>
-        </div>
-        <button onClick={onRegister}
-          className="w-full py-3.5 sm:py-4 rounded-2xl text-white font-bold flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition card-shadow text-sm sm:text-base"
-          style={{ background: THEME.charcoal }}>
-          ลงทะเบียนเข้างาน <ArrowRight size={18} />
-        </button>
-      </div>
+      <button onClick={onRegister}
+        className="w-full py-3.5 sm:py-4 rounded-2xl text-white font-bold flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition card-shadow text-sm sm:text-base mb-3"
+        style={{ background: THEME.charcoal }}>
+        ลงทะเบียนเข้างาน <ArrowRight size={18} />
+      </button>
 
       <div className="text-center text-sm mb-6 sm:mb-8" style={{ color: THEME.slate }}>
         เคยลงทะเบียนแล้ว?{' '}
