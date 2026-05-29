@@ -301,7 +301,7 @@ export default function App() {
           <div className="text-center space-y-1.5"
             style={{ borderTop: `1px solid ${THEME.border}`, paddingTop: '16px' }}>
             <div className="text-xs font-medium" style={{ color: THEME.slate }}>
-              ระบบลงทะเบียนเช็คอิน · Powered by Firebase
+              ระบบลงทะเบียนเช็คอินเพื่อลุ้นรับของรางวัล
             </div>
 
             {view === 'welcome' && (

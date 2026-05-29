@@ -12,80 +12,70 @@ import { FormSection, FormField, Autocomplete, useModalScrollLock } from './ui';
 // ============ Welcome View ============
 export function WelcomeView({ onRegister, onLogin }) {
   return (
-    <div className="max-w-2xl mx-auto py-4 sm:py-12">
-      <div className="text-center mb-6 sm:mb-8 px-2">
-        {/* 1. Exhibition Booth - ใหญ่สุด */}
-        <div className="display-font text-3xl sm:text-5xl font-extrabold tracking-wide mb-3"
-          style={{ color: THEME.charcoal }}>
-          {EVENT_INFO.section}
-        </div>
+    <div className="max-w-2xl mx-auto py-4 sm:py-8">
+      {/* ✨ กรอบใหญ่ครอบทุกอย่าง */}
+      <div className="rounded-3xl p-6 sm:p-10 card-shadow-lg"
+        style={{
+          background: THEME.surface,
+          border: `2px solid ${THEME.border}`
+        }}>
 
-        {/* 2. งานประชุมผู้ปกครอง และปฐมนิเทศนักศึกษา */}
-        <h1 className="display-font text-xl sm:text-3xl font-extrabold leading-tight mb-3"
-          style={{ color: THEME.orange }}>
-          {EVENT_INFO.title1}<br />
-          {EVENT_INFO.title2}
-        </h1>
-
-        {/* 3. College of Arts, Media and Technology */}
-        <div className="text-sm sm:text-base font-medium mb-5"
-          style={{ color: THEME.charcoal }}>
-          {EVENT_INFO.english}
-        </div>
-
-        {/* 4. วัน + เวลา */}
-        <div className="inline-flex items-center gap-3 px-4 py-2.5 rounded-2xl flex-wrap justify-center"
-          style={{
-            border: `2px solid ${THEME.orange}`,
-            background: THEME.surface
-          }}>
-          <div className="flex items-center gap-1.5">
-            <Calendar size={16} style={{ color: THEME.orange }} />
-            <span className="font-bold text-sm sm:text-base" style={{ color: THEME.charcoal }}>
-              {EVENT_INFO.date}
-            </span>
+        <div className="text-center mb-6 sm:mb-8 px-2">
+          {/* 1. Exhibition Booth - ใหญ่สุด */}
+          <div className="display-font text-3xl sm:text-5xl font-extrabold tracking-wide mb-3"
+            style={{ color: THEME.charcoal }}>
+            {EVENT_INFO.section}
           </div>
-          <div className="w-px h-5" style={{ background: THEME.border }} />
-          <div className="flex items-center gap-1.5">
-            <Clock size={14} style={{ color: THEME.orange }} />
-            <span className="font-semibold text-sm" style={{ color: THEME.charcoal }}>
-              {EVENT_INFO.time}
-            </span>
+
+          {/* 2. งานประชุมผู้ปกครอง และปฐมนิเทศนักศึกษา */}
+          <h1 className="display-font text-xl sm:text-3xl font-extrabold leading-tight mb-3"
+            style={{ color: THEME.orange }}>
+            {EVENT_INFO.title1}<br />
+            {EVENT_INFO.title2}
+          </h1>
+
+          {/* 3. College of Arts, Media and Technology */}
+          <div className="text-sm sm:text-base font-medium mb-5"
+            style={{ color: THEME.charcoal }}>
+            {EVENT_INFO.english}
           </div>
-        </div>
-      </div>
 
-      <button onClick={onRegister}
-        className="w-full py-3.5 sm:py-4 rounded-2xl text-white font-bold flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition card-shadow text-sm sm:text-base mb-3"
-        style={{ background: THEME.charcoal }}>
-        ลงทะเบียนเข้างาน <ArrowRight size={18} />
-      </button>
-
-      <div className="text-center text-sm mb-6 sm:mb-8" style={{ color: THEME.slate }}>
-        เคยลงทะเบียนแล้ว?{' '}
-        <button onClick={onLogin}
-          className="font-bold hover:underline inline-flex items-center gap-1"
-          style={{ color: THEME.purple }}>
-          <LogIn size={13} /> กรอกเบอร์เพื่อเข้าระบบ
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 sm:mt-8">
-        {[
-          { icon: <UserPlus size={20} />, step: '1', title: 'ลงทะเบียน', desc: 'กรอกข้อมูล + เลือกบทบาท', color: THEME.orange },
-          { icon: <ScanLine size={20} />, step: '2', title: 'สแกน QR', desc: 'เช็คอินและให้ดาวฐานกิจกรรม', color: THEME.amberDeep },
-          { icon: <Trophy size={20} />, step: '3', title: 'ลุ้นรางวัล', desc: 'เก็บครบ 3 ฐาน รับสิทธิ์ทันที', color: THEME.emerald },
-        ].map(s => (
-          <div key={s.step} className="rounded-2xl p-4 sm:p-5 text-center card-shadow" style={{ background: THEME.surface, border: `1px solid ${THEME.border}` }}>
-            <div className="w-11 h-11 mx-auto rounded-xl flex items-center justify-center mb-2"
-              style={{ background: s.color + '15', color: s.color }}>
-              {s.icon}
+          {/* 4. วัน + เวลา */}
+          <div className="inline-flex items-center gap-3 px-4 py-2.5 rounded-2xl flex-wrap justify-center"
+            style={{
+              border: `2px solid ${THEME.orange}`,
+              background: THEME.bgSoft
+            }}>
+            <div className="flex items-center gap-1.5">
+              <Calendar size={16} style={{ color: THEME.orange }} />
+              <span className="font-bold text-sm sm:text-base" style={{ color: THEME.charcoal }}>
+                {EVENT_INFO.date}
+              </span>
             </div>
-            <div className="text-[10px] font-semibold tracking-wider" style={{ color: s.color }}>STEP {s.step}</div>
-            <div className="font-bold text-sm mt-1">{s.title}</div>
-            <div className="text-xs mt-1" style={{ color: THEME.slate }}>{s.desc}</div>
+            <div className="w-px h-5" style={{ background: THEME.border }} />
+            <div className="flex items-center gap-1.5">
+              <Clock size={14} style={{ color: THEME.orange }} />
+              <span className="font-semibold text-sm" style={{ color: THEME.charcoal }}>
+                {EVENT_INFO.time}
+              </span>
+            </div>
           </div>
-        ))}
+        </div>
+
+        <button onClick={onRegister}
+          className="w-full py-3.5 sm:py-4 rounded-2xl text-white font-bold flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition card-shadow text-sm sm:text-base mb-3"
+          style={{ background: THEME.charcoal }}>
+          ลงทะเบียนเข้างาน <ArrowRight size={18} />
+        </button>
+
+        <div className="text-center text-sm" style={{ color: THEME.slate }}>
+          เคยลงทะเบียนแล้ว?{' '}
+          <button onClick={onLogin}
+            className="font-bold hover:underline inline-flex items-center gap-1"
+            style={{ color: THEME.purple }}>
+            <LogIn size={13} /> กรอกเบอร์เพื่อเข้าระบบ
+          </button>
+        </div>
       </div>
     </div>
   );
