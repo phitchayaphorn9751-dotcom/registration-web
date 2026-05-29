@@ -13,40 +13,28 @@ import { FormSection, FormField, Autocomplete, useModalScrollLock } from './ui';
 export function WelcomeView({ onRegister, onLogin }) {
   return (
     <div className="max-w-2xl mx-auto py-4 sm:py-12">
-      <div className="text-center mb-5 sm:mb-7 px-2">
-        <h1 className="display-font text-2xl sm:text-4xl font-extrabold leading-tight"
+      <div className="text-center mb-6 sm:mb-8 px-2">
+        {/* 1. Exhibition Booth - ใหญ่สุด */}
+        <div className="display-font text-3xl sm:text-5xl font-extrabold tracking-wide mb-3"
+          style={{ color: THEME.charcoal }}>
+          {EVENT_INFO.section}
+        </div>
+
+        {/* 2. งานประชุมผู้ปกครอง และปฐมนิเทศนักศึกษา */}
+        <h1 className="display-font text-xl sm:text-3xl font-extrabold leading-tight mb-3"
           style={{ color: THEME.orange }}>
           {EVENT_INFO.title1}<br />
           {EVENT_INFO.title2}
         </h1>
 
-        <div className="inline-block mt-3 sm:mt-4 px-4 py-1.5 rounded-full text-sm sm:text-base font-bold"
-          style={{
-            border: `2px solid ${THEME.orange}`,
-            color: THEME.charcoal,
-            background: 'transparent'
-          }}>
-          {EVENT_INFO.subtitle}
-        </div>
-
-        <div className="mt-3 sm:mt-4 text-sm sm:text-base font-medium"
-          style={{ color: THEME.charcoal, fontStyle: 'normal' }}>
+        {/* 3. College of Arts, Media and Technology */}
+        <div className="text-sm sm:text-base font-medium mb-5"
+          style={{ color: THEME.charcoal }}>
           {EVENT_INFO.english}
         </div>
-      </div>
 
-      <div className="mx-auto max-w-md mb-6 sm:mb-8 text-center">
-        <div className="display-font text-3xl sm:text-4xl font-extrabold tracking-wide mb-1"
-          style={{ color: THEME.charcoal }}>
-          {EVENT_INFO.section}
-        </div>
-
-        <div className="text-xs sm:text-sm mt-2" style={{ color: THEME.slate }}>
-          พื้นที่นำเสนอ <span className="font-semibold" style={{ color: THEME.charcoal }}>{EVENT_INFO.area}</span><br />
-          ภายใต้แผนยุทธศาสตร์ <span className="font-semibold" style={{ color: THEME.charcoal }}>{EVENT_INFO.strategy}</span>
-        </div>
-
-        <div className="mt-4 inline-flex items-center gap-3 px-4 py-2.5 rounded-2xl flex-wrap justify-center"
+        {/* 4. วัน + เวลา */}
+        <div className="inline-flex items-center gap-3 px-4 py-2.5 rounded-2xl flex-wrap justify-center"
           style={{
             border: `2px solid ${THEME.orange}`,
             background: THEME.surface
@@ -65,11 +53,6 @@ export function WelcomeView({ onRegister, onLogin }) {
             </span>
           </div>
         </div>
-
-        <p className="mt-5 text-xs sm:text-sm" style={{ color: THEME.slate }}>
-          สะสมแสตมป์ฐานกิจกรรม <span className="font-bold" style={{ color: THEME.charcoal }}>3 ฐานขึ้นไป</span><br />
-          ลุ้นรับของรางวัลสุดพิเศษ
-        </p>
       </div>
 
       <div className="rounded-2xl sm:rounded-3xl p-5 sm:p-8 mb-3 card-shadow-lg" style={{ background: THEME.bgSoft, border: `1px solid ${THEME.border}` }}>
