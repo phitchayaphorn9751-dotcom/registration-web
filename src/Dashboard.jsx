@@ -165,17 +165,45 @@ export function DashboardView({ user, checkins = {}, stations, onOpenScanner, on
         </div>
       )}
 
+      {/* ✨✨ ปุ่มสแกน QR - ใหญ่ขึ้น ชัดขึ้น สำหรับผู้ปกครอง ✨✨ */}
       <button onClick={onOpenScanner}
-        className="w-full p-5 rounded-2xl flex items-center justify-center gap-3 text-white font-bold hover:opacity-95 active:scale-[0.99] transition card-shadow relative overflow-hidden"
-        style={{ background: `linear-gradient(135deg, ${THEME.orange} 0%, ${THEME.orangeDeep} 100%)` }}>
-        <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'rgba(255,255,255,0.2)' }}>
-          <ScanLine size={22} />
+        className="w-full rounded-3xl flex flex-col items-center justify-center text-white font-bold hover:opacity-95 active:scale-[0.99] transition card-shadow relative overflow-hidden"
+        style={{
+          background: `linear-gradient(135deg, ${THEME.orange} 0%, ${THEME.orangeDeep} 100%)`,
+          padding: '24px 20px',
+          boxShadow: `0 8px 24px ${THEME.orange}50`,
+          border: `3px solid ${THEME.amber}`
+        }}>
+        {/* Decorative circles */}
+        <div className="absolute -top-8 -right-8 w-24 h-24 rounded-full opacity-20"
+          style={{ background: '#fff' }} />
+        <div className="absolute -bottom-12 -left-12 w-32 h-32 rounded-full opacity-15"
+          style={{ background: '#fff' }} />
+
+        <div className="relative z-10 flex flex-col items-center gap-2">
+          {/* Big QR icon */}
+          <div className="w-16 h-16 rounded-2xl flex items-center justify-center"
+            style={{ background: 'rgba(255,255,255,0.25)', backdropFilter: 'blur(8px)' }}>
+            <QrCode size={36} strokeWidth={2.5} />
+          </div>
+
+          {/* Big bold text */}
+          <div className="text-center">
+            <div className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-1"
+              style={{ textShadow: '0 2px 8px rgba(0,0,0,0.2)' }}>
+              สแกน QR
+            </div>
+            <div className="text-sm sm:text-base font-semibold opacity-95">
+              📷 กดเพื่อเปิดกล้องเช็คอินฐาน
+            </div>
+          </div>
+
+          {/* Helper text */}
+          <div className="mt-1 px-3 py-1 rounded-full text-xs font-bold"
+            style={{ background: 'rgba(255,255,255,0.25)', backdropFilter: 'blur(8px)' }}>
+            ⭐ เช็คอินครบ 3 ฐาน ลุ้นรางวัล
+          </div>
         </div>
-        <div className="text-left flex-1">
-          <div className="text-base">สแกน QR ที่ฐานกิจกรรม</div>
-          <div className="text-xs opacity-90 font-normal">เปิดกล้องเพื่อเช็คอิน + ให้ดาว</div>
-        </div>
-        <ChevronRight size={20} />
       </button>
 
       <div>
@@ -393,7 +421,7 @@ export function StationDetailModal({ station, done, onClose, onScan }) {
   );
 }
 
-// ============ Check-in View - Compact + Fit Screen ============
+// ============ Check-in View ============
 export function CheckinView({ station, existing, onSubmit, onCancel, loading }) {
   const [rating, setRating] = useState(existing?.rating || 0);
   const [hover, setHover] = useState(0);
@@ -548,7 +576,7 @@ export function CheckinView({ station, existing, onSubmit, onCancel, loading }) 
   );
 }
 
-// ============ ✨✨ QR Scanner - SIMPLE VERSION (เหมือนเวอร์ชั่นที่เคย work) ✨✨ ============
+// ============ QR Scanner ============
 export function ScannerView({ stations, onDetect, onCancel }) {
   const videoRef = useRef(null);
   const [error, setError] = useState('');
@@ -572,7 +600,6 @@ export function ScannerView({ stations, onDetect, onCancel }) {
           detectorRef.current = new window.BarcodeDetector({ formats: ['qr_code'] });
         }
 
-        // ✨ ใช้ constraint แบบเรียบที่สุด - เหมือนเวอร์ชั่นเก่าที่เคย work
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' }
         });
@@ -599,7 +626,6 @@ export function ScannerView({ stations, onDetect, onCancel }) {
         } else if (e.name === 'NotReadableError') {
           setError('กล้องถูกใช้งานโดยแอปอื่น กรุณาปิดและลองใหม่');
         } else if (e.name === 'OverconstrainedError') {
-          // ✨ ลอง fallback - ไม่ระบุ facingMode
           try {
             const stream = await navigator.mediaDevices.getUserMedia({ video: true });
             streamRef.current = stream;

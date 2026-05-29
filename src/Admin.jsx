@@ -10,7 +10,8 @@ import {
 import { THEME, STATIONS, MAJORS, MIN_STATIONS_FOR_PRIZE } from './config';
 import {
   subscribeToAllUsers, subscribeToStations, subscribeToAllCheckins,
-  updateStation, recomputeStationStats
+  updateStation, recomputeStationStats,
+  saveDrawWinner, subscribeToDraws, clearAllDraws
 } from './firestore';
 import { Info, Empty, ScoreBarWithBubble, useModalScrollLock, StationNumberIcon } from './ui';
 
@@ -42,7 +43,8 @@ export function AdminView() {
     const unsubU = subscribeToAllUsers(setUsers);
     const unsubS = subscribeToStations(setStations);
     const unsubC = subscribeToAllCheckins(setCheckins);
-    return () => { unsubU(); unsubS(); unsubC(); };
+    const unsubD = subscribeToDraws(setDrawWinners);
+    return () => { unsubU(); unsubS(); unsubC(); unsubD(); };
   }, []);
 
   const mergedStations = useMemo(() => {
@@ -134,7 +136,7 @@ export function AdminView() {
       <div>
         {tab === 'stats' && <StationStats stations={mergedStations} majorByStation={majorByStation} />}
         {tab === 'comments' && <CommentsView checkins={checkins} users={users} stations={mergedStations} />}
-        {tab === 'draw' && <DrawPrize eligible={eligible} onViewUser={setDetail} onWinnersChange={setDrawWinners} />}
+        {tab === 'draw' && <DrawPrize eligible={eligible} drawWinners={drawWinners} onViewUser={setDetail} />}
         {tab === 'feed' && <LiveFeed checkins={checkins} users={users} stations={mergedStations} onViewUser={setDetail} />}
         {tab === 'list' && <UserList users={users} checkinCounts={userCheckinCounts} onView={setDetail} />}
         {tab === 'qr' && <QRGenerator stations={mergedStations} />}
@@ -192,8 +194,9 @@ async function exportToExcel(users, checkins, eligible, winners) {
 
     const sheet2 = XLSX.utils.aoa_to_sheet([['ลำดับ', 'ID', 'ชื่อ-นามสกุล', 'บทบาท', 'เบอร์โทร', 'สาขา', 'จังหวัด', 'ลงทะเบียนเมื่อ', 'จำนวนฐานที่เช็คอิน', 'คะแนนเฉลี่ยที่ให้'], ...sheet2Rows]);
 
-    const sheet3Rows = winners.map((w, i) => [i + 1, w.user.id || '', getDisplayName(w.user), getRoleLabel(w.user),
-      w.user.phone || '', w.user.major || '', w.user.province || '',
+    const sheet3Rows = winners.map((w, i) => [i + 1, w.userId || '', w.userName || '',
+      w.userRole === 'parent' ? 'ผู้ปกครอง' : w.userRole === 'student' ? 'นักเรียน' : '-',
+      w.userPhone || '', w.userMajor || '', w.userProvince || '',
       w.time ? new Date(w.time).toLocaleString('th-TH') : '']);
 
     const sheet3 = XLSX.utils.aoa_to_sheet([['ลำดับที่สุ่ม', 'ID', 'ชื่อ-นามสกุล', 'บทบาท', 'เบอร์โทร', 'สาขา', 'จังหวัด', 'เวลาที่สุ่ม'], ...sheet3Rows]);
@@ -1047,20 +1050,17 @@ function QRGenerator({ stations }) {
   );
 }
 
-function DrawPrize({ eligible, onViewUser, onWinnersChange }) {
+function DrawPrize({ eligible, drawWinners = [], onViewUser }) {
   const [winner, setWinner] = useState(null);
   const [spinning, setSpinning] = useState(false);
-  const [history, setHistory] = useState([]);
-  const [drawnIds, setDrawnIds] = useState(new Set());
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (onWinnersChange) onWinnersChange(history);
-  }, [history, onWinnersChange]);
-
+  // ✨ คำนวณ drawn IDs จาก Firestore data (real-time)
+  const drawnIds = new Set(drawWinners.map(d => d.userId));
   const remaining = eligible.filter(u => !drawnIds.has(u.id));
 
   const draw = () => {
-    if (remaining.length === 0) return;
+    if (remaining.length === 0 || spinning || saving) return;
     setSpinning(true);
     setWinner(null);
     let i = 0;
@@ -1071,18 +1071,27 @@ function DrawPrize({ eligible, onViewUser, onWinnersChange }) {
         clearInterval(id);
         const final = remaining[Math.floor(Math.random() * remaining.length)];
         setWinner(final);
-        setDrawnIds(prev => new Set([...prev, final.id]));
-        setHistory(h => [{ user: final, time: new Date() }, ...h]);
         setSpinning(false);
+        // ✨ บันทึกลง Firestore - จะไม่หายแม้รีเฟรช
+        setSaving(true);
+        saveDrawWinner(final)
+          .catch(e => {
+            console.error('Save draw failed:', e);
+            alert('บันทึกผลสุ่มไม่สำเร็จ: ' + e.message);
+          })
+          .finally(() => setSaving(false));
       }
     }, 80);
   };
 
-  const reset = () => {
-    if (!confirm('ต้องการรีเซ็ตการสุ่มทั้งหมด?')) return;
-    setDrawnIds(new Set());
-    setHistory([]);
-    setWinner(null);
+  const reset = async () => {
+    if (!confirm('ต้องการรีเซ็ตการสุ่มทั้งหมด?\n(จะลบประวัติการสุ่มออกจากระบบถาวร)')) return;
+    try {
+      await clearAllDraws();
+      setWinner(null);
+    } catch (e) {
+      alert('รีเซ็ตไม่สำเร็จ: ' + e.message);
+    }
   };
 
   if (eligible.length === 0) return <Empty msg="ยังไม่มีผู้มีสิทธิ์ลุ้นรางวัล (ต้องเช็คอินครบ 3 ฐาน)" />;
@@ -1103,7 +1112,7 @@ function DrawPrize({ eligible, onViewUser, onWinnersChange }) {
             </div>
             <div>
               <div className="display-font text-base sm:text-xl font-extrabold text-white">สุ่มแจกของรางวัล</div>
-              <div className="text-xs mt-0.5 opacity-80 text-white">ไม่สุ่มซ้ำ — แต่ละคนได้ลุ้นครั้งเดียว</div>
+              <div className="text-xs mt-0.5 opacity-80 text-white">บันทึกผลถาวร · ไม่สุ่มซ้ำ</div>
             </div>
           </div>
         </div>
@@ -1135,7 +1144,7 @@ function DrawPrize({ eligible, onViewUser, onWinnersChange }) {
                 <Trophy size={22} className="text-white" />
               </div>
               <div className="text-xs tracking-wider mb-2 font-semibold" style={{ color: THEME.amber }}>
-                {spinning ? '🎰 กำลังสุ่ม...' : 'ยินดีด้วย ผู้ได้รับรางวัลใหญ่!'}
+                {spinning ? '🎰 กำลังสุ่ม...' : saving ? '💾 กำลังบันทึก...' : 'ยินดีด้วย ผู้ได้รับรางวัลใหญ่!'}
               </div>
               <div className="display-font text-xl sm:text-3xl font-extrabold text-white mb-1 break-words">
                 {getDisplayName(winner)}
@@ -1174,15 +1183,15 @@ function DrawPrize({ eligible, onViewUser, onWinnersChange }) {
         </div>
 
         <div className="relative z-10 flex gap-2">
-          <button onClick={draw} disabled={spinning || allDrawn}
+          <button onClick={draw} disabled={spinning || saving || allDrawn}
             className="flex-1 py-3.5 sm:py-4 rounded-2xl font-extrabold text-white text-sm sm:text-base hover:opacity-95 active:scale-[0.99] transition disabled:opacity-50 flex items-center justify-center gap-2"
             style={{ background: allDrawn ? 'rgba(255,255,255,0.15)' : `linear-gradient(135deg, ${THEME.orange} 0%, ${THEME.amberDeep} 100%)` }}>
             <Sparkles size={16} />
-            {spinning ? 'กำลังสุ่ม...' : allDrawn ? 'สุ่มครบทุกคน' : `เริ่มสุ่ม (เหลือ ${remaining.length})`}
+            {spinning ? 'กำลังสุ่ม...' : saving ? 'กำลังบันทึก...' : allDrawn ? 'สุ่มครบทุกคน' : `เริ่มสุ่ม (เหลือ ${remaining.length})`}
           </button>
 
           {drawnIds.size > 0 && (
-            <button onClick={reset} disabled={spinning}
+            <button onClick={reset} disabled={spinning || saving}
               className="px-3 sm:px-4 py-3.5 sm:py-4 rounded-2xl font-semibold text-sm transition disabled:opacity-50 text-white hover:bg-white/10 flex items-center gap-1.5"
               style={{ background: 'rgba(255,255,255,0.1)' }}>
               <RotateCcw size={14} /><span className="hidden sm:inline">รีเซ็ต</span>
@@ -1191,38 +1200,59 @@ function DrawPrize({ eligible, onViewUser, onWinnersChange }) {
         </div>
       </div>
 
-      {history.length > 0 && (
+      {drawWinners.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-2 px-1">
             <h3 className="text-sm font-bold flex items-center gap-2">
               <ClipboardList size={14} style={{ color: THEME.purple }} />
-              ประวัติการสุ่ม ({history.length})
+              ประวัติการสุ่ม ({drawWinners.length})
             </h3>
+            <div className="text-[10px] flex items-center gap-1" style={{ color: THEME.emerald }}>
+              <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+              บันทึกถาวรในระบบ
+            </div>
           </div>
           <div className="rounded-2xl card-shadow overflow-hidden" style={{ background: THEME.surface, border: `1px solid ${THEME.border}` }}>
-            {history.map((h, i) => (
-              <button key={i} onClick={() => onViewUser(h.user)}
-                className="w-full p-3 flex items-center justify-between text-sm hover:bg-purple-50/50 transition text-left"
-                style={{ borderTop: i > 0 ? `1px solid ${THEME.border}` : 'none' }}>
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                    style={{ background: i === 0 ? `linear-gradient(135deg, ${THEME.orange} 0%, ${THEME.amberDeep} 100%)` : THEME.purpleBg,
-                      color: i === 0 ? '#fff' : THEME.purple }}>
-                    #{history.length - i}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold truncate flex items-center gap-1.5">
-                      <span>{getDisplayName(h.user)}</span>
-                      <span className="text-xs font-normal" style={{ color: THEME.slate }}>{getRoleEmoji(h.user)}</span>
+            {drawWinners.map((h, i) => {
+              // ✨ Build user-like object จาก draw data
+              const userObj = {
+                id: h.userId,
+                name: h.userName,
+                phone: h.userPhone,
+                role: h.userRole,
+                major: h.userMajor,
+                province: h.userProvince
+              };
+              return (
+                <button key={h.id || i} onClick={() => onViewUser(userObj)}
+                  className="w-full p-3 flex items-center justify-between text-sm hover:bg-purple-50/50 transition text-left"
+                  style={{ borderTop: i > 0 ? `1px solid ${THEME.border}` : 'none' }}>
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
+                      style={{ background: i === 0 ? `linear-gradient(135deg, ${THEME.orange} 0%, ${THEME.amberDeep} 100%)` : THEME.purpleBg,
+                        color: i === 0 ? '#fff' : THEME.purple }}>
+                      #{drawWinners.length - i}
                     </div>
-                    <div className="text-xs truncate font-mono" style={{ color: THEME.slate }}>
-                      {h.user.id} · {h.user.phone}
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold truncate flex items-center gap-1.5">
+                        <span>{h.userName}</span>
+                        <span className="text-xs font-normal" style={{ color: THEME.slate }}>{getRoleEmoji(userObj)}</span>
+                      </div>
+                      <div className="text-xs truncate font-mono" style={{ color: THEME.slate }}>
+                        {h.userId} · {h.userPhone}
+                      </div>
+                      <div className="text-[10px]" style={{ color: THEME.slateLight }}>
+                        {h.time && new Date(h.time).toLocaleString('th-TH', {
+                          day: '2-digit', month: 'short',
+                          hour: '2-digit', minute: '2-digit'
+                        })}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <Eye size={14} style={{ color: THEME.purple }} className="shrink-0 ml-2" />
-              </button>
-            ))}
+                  <Eye size={14} style={{ color: THEME.purple }} className="shrink-0 ml-2" />
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

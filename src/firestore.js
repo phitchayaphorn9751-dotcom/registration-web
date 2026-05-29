@@ -86,13 +86,11 @@ export async function registerUserToFirestore(data) {
   };
   await setDoc(doc(db, 'users', userId), userData);
 
-  // ✨ ใช้ sessionStorage แทน localStorage - ปิด browser แล้วหายเอง
   sessionStorage.setItem('currentUserId', userId);
   return userData;
 }
 
 export async function loadCurrentUser() {
-  // ✨ อ่านจาก sessionStorage (ปิด browser แล้วหาย)
   const userId = sessionStorage.getItem('currentUserId');
   if (!userId) return null;
   const snap = await getDoc(doc(db, 'users', userId));
@@ -106,7 +104,6 @@ export async function loginByPhone(phone) {
   if (snap.empty) return null;
   const userData = snap.docs[0].data();
 
-  // ✨ ใช้ sessionStorage
   sessionStorage.setItem('currentUserId', userData.id);
   return userData;
 }
@@ -124,7 +121,6 @@ export function subscribeToAllUsers(callback) {
 }
 
 export function logoutUser() {
-  // ✨ ลบจาก sessionStorage + localStorage (เผื่อมี cached เก่า)
   sessionStorage.removeItem('currentUserId');
   localStorage.removeItem('currentUserId');
 }
@@ -250,4 +246,42 @@ export async function recomputeStationStats(stationId) {
   });
 
   return { count, sum, avg, removedOrphans: orphanDocs.length };
+}
+
+// ============ ✨✨ DRAW WINNERS - บันทึกการสุ่มถาวร ✨✨ ============
+
+// บันทึกผู้โชคดี 1 คนลง Firestore
+export async function saveDrawWinner(user) {
+  const drawData = {
+    userId: user.id,
+    userName: user.name || user.parentName || user.studentName || '',
+    userPhone: user.phone || '',
+    userRole: user.role || '',
+    userMajor: user.major || '',
+    userProvince: user.province || '',
+    time: new Date().toISOString()
+  };
+
+  const newRef = doc(collection(db, 'draws'));
+  await setDoc(newRef, { ...drawData, id: newRef.id });
+  return drawData;
+}
+
+// ฟังการเปลี่ยนแปลงของผู้โชคดี (real-time)
+export function subscribeToDraws(callback) {
+  return onSnapshot(collection(db, 'draws'), (snap) => {
+    const draws = snap.docs
+      .map(d => d.data())
+      .sort((a, b) => new Date(b.time) - new Date(a.time));  // ล่าสุดอยู่บน
+    callback(draws);
+  });
+}
+
+// ลบผู้โชคดีทั้งหมด (รีเซ็ตการสุ่ม)
+export async function clearAllDraws() {
+  const snap = await getDocs(collection(db, 'draws'));
+  for (const docSnap of snap.docs) {
+    await deleteDoc(docSnap.ref);
+  }
+  return snap.docs.length;
 }
