@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Star, Gift, CheckCircle2, QrCode, Phone, GraduationCap, Sparkles,
   Trophy, X, ChevronRight, Camera, ScanLine, MessageSquare,
-  ArrowRight, RefreshCw, AlertCircle, CameraOff
+  ArrowRight, RefreshCw
 } from 'lucide-react';
 import { THEME, MAJORS, MIN_STATIONS_FOR_PRIZE } from './config';
 import { StarProgress, useModalScrollLock, StationNumberIcon } from './ui';
@@ -393,7 +393,7 @@ export function StationDetailModal({ station, done, onClose, onScan }) {
   );
 }
 
-// ============ ✨✨ Check-in View - Fit in screen, no scroll ✨✨ ============
+// ============ Check-in View - Compact + Fit Screen ============
 export function CheckinView({ station, existing, onSubmit, onCancel, loading }) {
   const [rating, setRating] = useState(existing?.rating || 0);
   const [hover, setHover] = useState(0);
@@ -435,12 +435,9 @@ export function CheckinView({ station, existing, onSubmit, onCancel, loading }) 
 
   const currentRating = ratingData[hover || rating];
 
-  // ✨ Layout ใหม่ - compact + fit in screen
   return (
     <div className="max-w-md mx-auto">
       <div className="rounded-2xl overflow-hidden card-shadow-lg" style={{ background: THEME.surface }}>
-
-        {/* ===== Compact Header ===== */}
         <div className="p-4 text-white text-center relative overflow-hidden"
           style={{ background: `linear-gradient(135deg, ${station.color || THEME.purpleDeep} 0%, ${station.color || THEME.purple} 100%)` }}>
           <div className="absolute inset-0 opacity-15 pointer-events-none"
@@ -450,7 +447,6 @@ export function CheckinView({ station, existing, onSubmit, onCancel, loading }) 
             }} />
 
           <div className="relative z-10 flex items-center justify-center gap-3">
-            {/* ตัวเลขใหญ่ */}
             <div style={{
               fontSize: '40px',
               fontFamily: '"Manrope", "Prompt", sans-serif',
@@ -475,10 +471,7 @@ export function CheckinView({ station, existing, onSubmit, onCancel, loading }) 
           </div>
         </div>
 
-        {/* ===== Compact Content ===== */}
         <div className="p-4">
-
-          {/* คำถาม + Stars */}
           <div className="text-center mb-2">
             <div className="text-sm font-semibold mb-2" style={{ color: THEME.charcoal }}>
               คุณพึงพอใจกับกิจกรรมฐานนี้ในระดับใด?
@@ -512,7 +505,6 @@ export function CheckinView({ station, existing, onSubmit, onCancel, loading }) 
             </div>
           </div>
 
-          {/* Comment */}
           <div className="mb-3">
             <label className="flex items-center gap-1 text-[11px] font-semibold mb-1" style={{ color: THEME.charcoal }}>
               <MessageSquare size={11} style={{ color: THEME.slate }} />
@@ -532,7 +524,6 @@ export function CheckinView({ station, existing, onSubmit, onCancel, loading }) 
             </div>
           </div>
 
-          {/* Buttons */}
           <div className="flex gap-2">
             <button onClick={onCancel} disabled={loading}
               className="px-4 py-2.5 rounded-xl font-semibold text-xs transition disabled:opacity-50 hover:bg-gray-100"
@@ -557,167 +548,122 @@ export function CheckinView({ station, existing, onSubmit, onCancel, loading }) 
   );
 }
 
-// ============ QR Scanner ============
+// ============ ✨✨ QR Scanner - SIMPLE VERSION (เหมือนเวอร์ชั่นที่เคย work) ✨✨ ============
 export function ScannerView({ stations, onDetect, onCancel }) {
   const videoRef = useRef(null);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('กำลังเปิดกล้อง...');
   const streamRef = useRef(null);
   const rafRef = useRef(null);
   const detectorRef = useRef(null);
   const stoppedRef = useRef(false);
 
-  const [state, setState] = useState('initial');
-  const [errorMessage, setErrorMessage] = useState('');
-  const [statusMessage, setStatusMessage] = useState('');
-
-  const startCamera = async () => {
-    setState('requesting');
-    setStatusMessage('กำลังเปิดกล้อง...');
-    setErrorMessage('');
-    stoppedRef.current = false;
-
-    try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setState('unsupported');
-        setErrorMessage('เบราว์เซอร์นี้ไม่รองรับการใช้กล้อง\n· ลองใช้ Chrome หรือ Safari');
-        return;
-      }
-
-      if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') {
-        setState('error');
-        setErrorMessage('ต้องใช้ผ่าน HTTPS เท่านั้น');
-        return;
-      }
-
-      if ('BarcodeDetector' in window) {
-        try {
-          detectorRef.current = new window.BarcodeDetector({ formats: ['qr_code'] });
-        } catch (e) {
-          console.warn('BarcodeDetector init failed:', e);
-        }
-      }
-
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        },
-        audio: false
-      });
-
-      streamRef.current = stream;
-
-      if (videoRef.current && !stoppedRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.setAttribute('playsinline', 'true');
-        videoRef.current.setAttribute('muted', 'true');
-
-        try {
-          await videoRef.current.play();
-        } catch (playErr) {
-          console.error('Video play error:', playErr);
-        }
-
-        setState('active');
-        setStatusMessage(detectorRef.current
-          ? 'ส่อง QR Code ของฐานในกรอบ'
-          : 'กล้องเปิดแล้ว · ใช้ QR scanner');
-
-        if (detectorRef.current) {
-          scanLoop();
-        }
-      }
-    } catch (e) {
-      console.error('Camera error:', e.name, e.message);
-
-      if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
-        setState('denied');
-        setErrorMessage('คุณไม่ได้อนุญาตให้ใช้กล้อง');
-      } else if (e.name === 'NotFoundError' || e.name === 'DevicesNotFoundError') {
-        setState('error');
-        setErrorMessage('ไม่พบกล้องในอุปกรณ์นี้');
-      } else if (e.name === 'NotReadableError' || e.name === 'TrackStartError') {
-        setState('error');
-        setErrorMessage('กล้องถูกใช้งานโดยแอปอื่นอยู่\n· กรุณาปิดแอปกล้องอื่นแล้วลองใหม่');
-      } else if (e.name === 'OverconstrainedError') {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: true,
-            audio: false
-          });
-          streamRef.current = stream;
-          if (videoRef.current && !stoppedRef.current) {
-            videoRef.current.srcObject = stream;
-            await videoRef.current.play();
-            setState('active');
-            setStatusMessage('ส่อง QR Code ของฐานในกรอบ');
-            if (detectorRef.current) scanLoop();
-          }
-          return;
-        } catch (e2) {
-          setState('error');
-          setErrorMessage('ไม่สามารถเปิดกล้องได้: ' + e2.message);
-        }
-      } else {
-        setState('error');
-        setErrorMessage(`ไม่สามารถเปิดกล้องได้\n· ${e.message || e.name}`);
-      }
-    }
-  };
-
-  const scanLoop = async () => {
-    if (stoppedRef.current || !videoRef.current) return;
-    try {
-      if (detectorRef.current && videoRef.current.readyState === 4) {
-        const codes = await detectorRef.current.detect(videoRef.current);
-        if (codes.length > 0) {
-          handleResult(codes[0].rawValue);
-          return;
-        }
-      }
-    } catch (e) {
-      console.warn('detect error:', e);
-    }
-    rafRef.current = requestAnimationFrame(scanLoop);
-  };
-
-  const handleResult = (text) => {
-    stoppedRef.current = true;
-    try {
-      const url = new URL(text);
-      const stationId = parseInt(url.searchParams.get('station'));
-      if (stationId && stations.find(s => s.id === stationId)) {
-        onDetect(stationId);
-        return;
-      }
-    } catch {}
-    const num = parseInt(text);
-    if (num && stations.find(s => s.id === num)) {
-      onDetect(num);
-      return;
-    }
-    setStatusMessage('QR Code นี้ไม่ใช่ของฐานกิจกรรม · กำลังสแกนต่อ...');
-    stoppedRef.current = false;
-    scanLoop();
-  };
-
-  const cleanup = () => {
-    stoppedRef.current = true;
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(t => t.stop());
-      streamRef.current = null;
-    }
-  };
-
   useEffect(() => {
-    startCamera();
-    return cleanup;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    let stopped = false;
+
+    const start = async () => {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setError('เบราว์เซอร์ไม่รองรับการใช้กล้อง');
+          return;
+        }
+
+        if ('BarcodeDetector' in window) {
+          detectorRef.current = new window.BarcodeDetector({ formats: ['qr_code'] });
+        }
+
+        // ✨ ใช้ constraint แบบเรียบที่สุด - เหมือนเวอร์ชั่นเก่าที่เคย work
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' }
+        });
+
+        streamRef.current = stream;
+        stoppedRef.current = false;
+
+        if (videoRef.current && !stopped) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+          setStatus(detectorRef.current
+            ? 'ส่อง QR Code ของฐานในกรอบ'
+            : 'กล้องเปิด · กรุณาใช้กล้องที่รองรับ QR scanner');
+        }
+
+        if (detectorRef.current) scanLoop();
+      } catch (e) {
+        console.error('Camera error:', e);
+
+        if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
+          setError('คุณไม่ได้อนุญาตให้ใช้กล้อง · กรุณารีเฟรชหน้าและอนุญาตใหม่');
+        } else if (e.name === 'NotFoundError' || e.name === 'DevicesNotFoundError') {
+          setError('ไม่พบกล้องในอุปกรณ์นี้');
+        } else if (e.name === 'NotReadableError') {
+          setError('กล้องถูกใช้งานโดยแอปอื่น กรุณาปิดและลองใหม่');
+        } else if (e.name === 'OverconstrainedError') {
+          // ✨ ลอง fallback - ไม่ระบุ facingMode
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            streamRef.current = stream;
+            if (videoRef.current && !stopped) {
+              videoRef.current.srcObject = stream;
+              await videoRef.current.play();
+              setStatus('ส่อง QR Code ของฐานในกรอบ');
+              if (detectorRef.current) scanLoop();
+            }
+          } catch (e2) {
+            setError('ไม่สามารถเปิดกล้องได้: ' + e2.message);
+          }
+        } else {
+          setError('ไม่สามารถเปิดกล้องได้: ' + (e.message || 'ลองรีเฟรชหน้า'));
+        }
+      }
+    };
+
+    const scanLoop = async () => {
+      if (stoppedRef.current || !videoRef.current) return;
+      try {
+        if (detectorRef.current && videoRef.current.readyState === 4) {
+          const codes = await detectorRef.current.detect(videoRef.current);
+          if (codes.length > 0) {
+            handleResult(codes[0].rawValue);
+            return;
+          }
+        }
+      } catch {}
+      rafRef.current = requestAnimationFrame(scanLoop);
+    };
+
+    const handleResult = (text) => {
+      stoppedRef.current = true;
+      try {
+        const url = new URL(text);
+        const stationId = parseInt(url.searchParams.get('station'));
+        if (stationId && stations.find(s => s.id === stationId)) {
+          onDetect(stationId);
+          return;
+        }
+      } catch {}
+      const num = parseInt(text);
+      if (num && stations.find(s => s.id === num)) {
+        onDetect(num);
+        return;
+      }
+      setError('QR Code นี้ไม่ใช่ของฐานกิจกรรม กรุณาลองใหม่');
+      stoppedRef.current = false;
+      scanLoop();
+    };
+
+    start();
+
+    return () => {
+      stopped = true;
+      stoppedRef.current = true;
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(t => t.stop());
+        streamRef.current = null;
+      }
+    };
+  }, [onDetect, stations]);
 
   return (
     <div className="max-w-md mx-auto">
@@ -732,86 +678,29 @@ export function ScannerView({ stations, onDetect, onCancel }) {
           </button>
         </div>
 
-        {state === 'denied' && (
-          <div className="p-6 text-center">
-            <div className="w-20 h-20 mx-auto rounded-2xl flex items-center justify-center mb-4"
-              style={{ background: THEME.orangeBg, color: THEME.orange }}>
-              <CameraOff size={36} />
-            </div>
-            <h3 className="font-bold text-lg mb-2">ไม่ได้รับอนุญาตใช้กล้อง</h3>
-            <p className="text-xs mb-4" style={{ color: THEME.slate }}>
-              กรุณาเปิดสิทธิ์ใช้งานกล้องก่อน
-            </p>
-            <div className="rounded-xl p-3 mb-4 text-left"
-              style={{ background: THEME.bgSoft, border: `1px solid ${THEME.border}` }}>
-              <div className="text-xs font-bold mb-2 flex items-center gap-1" style={{ color: THEME.purple }}>
-                <AlertCircle size={12} /> วิธีเปิดสิทธิ์กล้อง
-              </div>
-              <ol className="text-[11px] space-y-1.5 list-decimal ml-4" style={{ color: THEME.slate }}>
-                <li>กดที่ <span className="font-bold">🔒</span> ซ้าย URL</li>
-                <li>เลือก <span className="font-bold">Permissions</span></li>
-                <li>เปิด <span className="font-bold">Camera</span> = <span className="font-bold" style={{ color: THEME.emerald }}>Allow</span></li>
-                <li>กด <span className="font-bold">ลองอีกครั้ง</span></li>
-              </ol>
-            </div>
-            <button onClick={startCamera}
-              className="w-full py-3 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2"
-              style={{ background: THEME.purple }}>
-              <RefreshCw size={14} /> ลองอีกครั้ง
-            </button>
+        <div className="relative bg-black aspect-square">
+          <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
+          <div className="absolute inset-8 rounded-2xl pointer-events-none" style={{ border: `2px solid rgba(255,255,255,0.5)` }}>
+            <div className="absolute -top-0.5 -left-0.5 w-8 h-8 border-t-[3px] border-l-[3px] rounded-tl-2xl" style={{ borderColor: THEME.purple }} />
+            <div className="absolute -top-0.5 -right-0.5 w-8 h-8 border-t-[3px] border-r-[3px] rounded-tr-2xl" style={{ borderColor: THEME.purple }} />
+            <div className="absolute -bottom-0.5 -left-0.5 w-8 h-8 border-b-[3px] border-l-[3px] rounded-bl-2xl" style={{ borderColor: THEME.purple }} />
+            <div className="absolute -bottom-0.5 -right-0.5 w-8 h-8 border-b-[3px] border-r-[3px] rounded-br-2xl" style={{ borderColor: THEME.purple }} />
+            <div className="absolute left-2 right-2 h-0.5 animate-pulse" style={{ background: THEME.purple, top: '50%', boxShadow: `0 0 12px ${THEME.purple}` }} />
           </div>
-        )}
+        </div>
 
-        {(state === 'error' || state === 'unsupported') && (
-          <div className="p-6 text-center">
-            <div className="w-20 h-20 mx-auto rounded-2xl flex items-center justify-center mb-4"
-              style={{ background: '#FEE2E2', color: THEME.red }}>
-              <AlertCircle size={36} />
-            </div>
-            <h3 className="font-bold text-lg mb-2">ไม่สามารถเปิดกล้องได้</h3>
-            <p className="text-xs mb-4 whitespace-pre-line" style={{ color: THEME.slate }}>
-              {errorMessage}
-            </p>
-            <button onClick={startCamera}
-              className="w-full py-3 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2"
-              style={{ background: THEME.purple }}>
-              <RefreshCw size={14} /> ลองอีกครั้ง
-            </button>
+        <div className="p-4 text-center">
+          <div className="text-sm" style={{ color: error ? THEME.red : THEME.slate }}>
+            {error || status}
           </div>
-        )}
-
-        {(state === 'requesting' || state === 'active') && (
-          <>
-            <div className="relative bg-black aspect-square">
-              <video ref={videoRef} className="w-full h-full object-cover" playsInline muted autoPlay />
-
-              {state === 'active' && (
-                <div className="absolute inset-8 rounded-2xl pointer-events-none" style={{ border: `2px solid rgba(255,255,255,0.5)` }}>
-                  <div className="absolute -top-0.5 -left-0.5 w-8 h-8 border-t-[3px] border-l-[3px] rounded-tl-2xl" style={{ borderColor: THEME.purple }} />
-                  <div className="absolute -top-0.5 -right-0.5 w-8 h-8 border-t-[3px] border-r-[3px] rounded-tr-2xl" style={{ borderColor: THEME.purple }} />
-                  <div className="absolute -bottom-0.5 -left-0.5 w-8 h-8 border-b-[3px] border-l-[3px] rounded-bl-2xl" style={{ borderColor: THEME.purple }} />
-                  <div className="absolute -bottom-0.5 -right-0.5 w-8 h-8 border-b-[3px] border-r-[3px] rounded-br-2xl" style={{ borderColor: THEME.purple }} />
-                  <div className="absolute left-2 right-2 h-0.5 animate-pulse" style={{ background: THEME.purple, top: '50%', boxShadow: `0 0 12px ${THEME.purple}` }} />
-                </div>
-              )}
-
-              {state === 'requesting' && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/60">
-                  <div className="text-center text-white">
-                    <RefreshCw size={32} className="mx-auto mb-2 animate-spin" />
-                    <div className="text-sm font-semibold">{statusMessage}</div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="p-4 text-center">
-              <div className="text-sm" style={{ color: THEME.slate }}>
-                {statusMessage}
-              </div>
-            </div>
-          </>
-        )}
+          {error && (
+            <button onClick={() => window.location.reload()}
+              className="mt-2 text-xs font-bold inline-flex items-center gap-1 px-3 py-1.5 rounded-full hover:bg-purple-50 transition"
+              style={{ color: THEME.purple, border: `1px solid ${THEME.purple}40` }}>
+              <RefreshCw size={11} /> รีเฟรชหน้า
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
