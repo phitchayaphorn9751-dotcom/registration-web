@@ -183,7 +183,8 @@ export function RegisterModal({ onClose, onSubmit, loading }) {
     if (!form.phone.trim() || !/^[0-9]{9,10}$/.test(form.phone.replace(/-/g, ''))) e.phone = 'เบอร์ไม่ถูกต้อง';
     if (!form.role) e.role = 'กรุณาเลือกบทบาท';
     if (form.role === 'other' && !form.roleOther.trim()) e.roleOther = 'กรุณาระบุบทบาท';
-    if (!form.major) e.major = 'กรุณาเลือกสาขา';
+    // ✨ บังคับสาขาเฉพาะ parent กับ student
+    if (form.role !== 'other' && !form.major) e.major = 'กรุณาเลือกสาขา';
     if (!form.province.trim()) {
       e.province = 'กรุณาเลือกจังหวัด';
     } else if (!PROVINCES.includes(form.province.trim())) {
@@ -271,16 +272,18 @@ export function RegisterModal({ onClose, onSubmit, loading }) {
             </FormField>
           </FormSection>
 
-          {/* ✨ ใช้ Custom Select แทน native select */}
-          <FormSection title="สาขา">
-            <FormField label="สาขา" icon={<BookOpen size={12} />} error={errors.major} required>
-              <MajorSelect
-                value={form.major}
-                onChange={(code) => setForm({...form, major: code})}
-                error={errors.major}
-              />
-            </FormField>
-          </FormSection>
+          {/* ✨ ซ่อนสาขาเมื่อเลือก "อื่นๆ" */}
+          {form.role !== 'other' && (
+            <FormSection title="สาขา">
+              <FormField label="สาขา" icon={<BookOpen size={12} />} error={errors.major} required>
+                <MajorSelect
+                  value={form.major}
+                  onChange={(code) => setForm({...form, major: code})}
+                  error={errors.major}
+                />
+              </FormField>
+            </FormSection>
+          )}
 
           <FormSection title="จังหวัด">
             <FormField label="จังหวัดที่อยู่" icon={<MapPin size={12} />} error={errors.province} required>
@@ -319,12 +322,41 @@ export function RegisterModal({ onClose, onSubmit, loading }) {
             ยกเลิก
           </button>
           <button onClick={submit} disabled={loading}
-            className="flex-1 py-2 rounded-lg text-white font-bold text-sm hover:opacity-95 active:scale-[0.99] transition disabled:opacity-50 card-shadow"
+            className="flex-1 py-2 rounded-lg text-white font-bold text-sm hover:opacity-95 active:scale-[0.99] transition disabled:opacity-50 card-shadow flex items-center justify-center gap-2"
             style={{ background: THEME.charcoal }}>
-            {loading ? 'กำลังบันทึก...' : 'ยอมรับ & ลงทะเบียน →'}
+            {loading ? (
+              <>
+                <svg className="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeOpacity="0.25" />
+                  <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                </svg>
+                กำลังบันทึก...
+              </>
+            ) : 'ยอมรับ & ลงทะเบียน →'}
           </button>
         </div>
       </div>
+
+      {/* ✨ Loading overlay เมื่อกำลังลงทะเบียน */}
+      {loading && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center"
+          style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)' }}>
+          <div className="bg-white rounded-2xl p-6 text-center card-shadow-lg max-w-xs mx-4">
+            <div className="w-12 h-12 mx-auto mb-3">
+              <svg className="animate-spin w-full h-full" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="10" stroke={THEME.purple} strokeWidth="3" strokeOpacity="0.25" />
+                <path d="M12 2a10 10 0 0 1 10 10" stroke={THEME.purple} strokeWidth="3" strokeLinecap="round" />
+              </svg>
+            </div>
+            <div className="font-bold text-base mb-1" style={{ color: THEME.charcoal }}>
+              กำลังลงทะเบียน
+            </div>
+            <div className="text-xs" style={{ color: THEME.slate }}>
+              กรุณารอสักครู่...
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
