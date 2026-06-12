@@ -5,13 +5,14 @@ import {
   Award, Printer, Download, Users, ClipboardList, MessageSquare, MapPin,
   LayoutDashboard, TrendingUp, RotateCcw, FileDown, Crown, UsersRound,
   Activity, Filter, BookOpen, Edit2, Save, Palette, RefreshCw, Quote,
-  FileSpreadsheet, ChevronDown, ChevronUp
+  FileSpreadsheet, ChevronDown, ChevronUp, Trash2, AlertTriangle
 } from 'lucide-react';
 import { THEME, STATIONS, MAJORS, MIN_STATIONS_FOR_PRIZE } from './config';
 import {
   subscribeToAllUsers, subscribeToStations, subscribeToAllCheckins,
   updateStation, recomputeStationStats,
-  saveDrawWinner, subscribeToDraws, clearAllDraws
+  saveDrawWinner, subscribeToDraws, clearAllDraws,
+  deleteUser, clearAllUsers
 } from './firestore';
 import { Info, Empty, ScoreBarWithBubble, useModalScrollLock, StationNumberIcon } from './ui';
 
@@ -249,11 +250,41 @@ function exportToCSV(users, checkins) {
 
 function UserList({ users, checkinCounts, onView }) {
   const [q, setQ] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);   // user ที่กำลังจะลบ (รายคน)
+  const [showClearAll, setShowClearAll] = useState(false);  // modal ยืนยันเคลียร์ทั้งหมด
+  const [busy, setBusy] = useState(false);
+
   const filtered = users.filter(u => {
     if (!q) return true;
     const name = getDisplayName(u);
     return name.includes(q) || u.phone?.includes(q) || u.province?.includes(q) || u.major?.includes(q) || u.id?.includes(q);
   });
+
+  const handleDeleteOne = async () => {
+    if (!deleteTarget) return;
+    setBusy(true);
+    try {
+      await deleteUser(deleteTarget.id);
+      setDeleteTarget(null);
+    } catch (e) {
+      alert('ลบไม่สำเร็จ: ' + e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleClearAll = async () => {
+    setBusy(true);
+    try {
+      const res = await clearAllUsers();
+      setShowClearAll(false);
+      alert(`เคลียร์ข้อมูลเรียบร้อย\nลบผู้ลงทะเบียน ${res.removedUsers} คน · เช็คอิน ${res.removedCheckins} รายการ`);
+    } catch (e) {
+      alert('เคลียร์ไม่สำเร็จ: ' + e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (users.length === 0) return <Empty msg="ยังไม่มีผู้ลงทะเบียน" />;
 
@@ -269,7 +300,15 @@ function UserList({ users, checkinCounts, onView }) {
             <div className="text-[11px]" style={{ color: THEME.slate }}>ทั้งหมด {users.length} คน</div>
           </div>
         </div>
-        <ExportButton users={filtered} />
+        <div className="flex items-center gap-2">
+          <ExportButton users={filtered} />
+          {/* ✨ ปุ่มเคลียร์ข้อมูลทั้งหมด - ก่อนใช้งานจริง */}
+          <button onClick={() => setShowClearAll(true)}
+            className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 hover:opacity-90 transition card-shadow text-white"
+            style={{ background: THEME.red, boxShadow: `0 4px 12px ${THEME.red}40` }}>
+            <Trash2 size={13} /> เคลียร์ทั้งหมด
+          </button>
+        </div>
       </div>
 
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 ค้นหา ID / ชื่อ / เบอร์ / สาขา / จังหวัด" className="form-input mb-3" />
@@ -287,7 +326,7 @@ function UserList({ users, checkinCounts, onView }) {
                 <th className="px-3 py-3 text-left text-xs font-bold whitespace-nowrap">จังหวัด</th>
                 <th className="px-3 py-3 text-left text-xs font-bold whitespace-nowrap">ลงทะเบียนเมื่อ</th>
                 <th className="px-3 py-3 text-center text-xs font-bold whitespace-nowrap">เช็คอิน</th>
-                <th className="px-3 py-3"></th>
+                <th className="px-3 py-3 text-center text-xs font-bold whitespace-nowrap">จัดการ</th>
               </tr>
             </thead>
             <tbody>
@@ -322,11 +361,18 @@ function UserList({ users, checkinCounts, onView }) {
                       </span>
                     </td>
                     <td className="px-3 py-3 text-right whitespace-nowrap">
-                      <button onClick={() => onView(u)}
-                        className="text-xs font-bold inline-flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-purple-100 transition"
-                        style={{ color: THEME.purple }}>
-                        <Eye size={12} /> ดู
-                      </button>
+                      <div className="flex items-center justify-end gap-1">
+                        <button onClick={() => onView(u)}
+                          className="text-xs font-bold inline-flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-purple-100 transition"
+                          style={{ color: THEME.purple }}>
+                          <Eye size={12} /> ดู
+                        </button>
+                        <button onClick={() => setDeleteTarget(u)}
+                          className="text-xs font-bold inline-flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-red-50 transition"
+                          style={{ color: THEME.red }}>
+                          <Trash2 size={12} /> ลบ
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -338,6 +384,75 @@ function UserList({ users, checkinCounts, onView }) {
           </table>
         </div>
       </div>
+
+      {/* ✨ Modal ยืนยันลบรายคน */}
+      {deleteTarget && (
+        <div className="modal-overlay" onClick={() => !busy && setDeleteTarget(null)}>
+          <div className="modal-container" style={{ maxWidth: '20rem' }} onClick={e => e.stopPropagation()}>
+            <div className="p-5 text-center">
+              <div className="w-14 h-14 mx-auto rounded-full flex items-center justify-center mb-3"
+                style={{ background: THEME.red + '15' }}>
+                <Trash2 size={24} style={{ color: THEME.red }} />
+              </div>
+              <h3 className="font-bold text-base mb-1" style={{ color: THEME.charcoal }}>ยืนยันการลบ?</h3>
+              <p className="text-xs mb-1" style={{ color: THEME.slate }}>
+                ลบ <span className="font-bold" style={{ color: THEME.charcoal }}>{getDisplayName(deleteTarget)}</span>
+                {' '}({deleteTarget.id})
+              </p>
+              <p className="text-[11px] mb-4" style={{ color: THEME.slate }}>
+                ข้อมูลเช็คอินของผู้ใช้นี้จะถูกลบด้วย และกู้คืนไม่ได้
+              </p>
+              <div className="flex gap-2">
+                <button onClick={() => setDeleteTarget(null)} disabled={busy}
+                  className="flex-1 py-2.5 rounded-lg font-semibold text-sm transition disabled:opacity-50 hover:bg-gray-100"
+                  style={{ color: THEME.slate, border: `1px solid ${THEME.border}` }}>
+                  ยกเลิก
+                </button>
+                <button onClick={handleDeleteOne} disabled={busy}
+                  className="flex-1 py-2.5 rounded-lg font-bold text-sm text-white transition disabled:opacity-50"
+                  style={{ background: THEME.red }}>
+                  {busy ? 'กำลังลบ...' : 'ลบเลย'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ✨ Modal ยืนยันเคลียร์ข้อมูลทั้งหมด */}
+      {showClearAll && (
+        <div className="modal-overlay" onClick={() => !busy && setShowClearAll(false)}>
+          <div className="modal-container" style={{ maxWidth: '22rem' }} onClick={e => e.stopPropagation()}>
+            <div className="p-5 text-center">
+              <div className="w-14 h-14 mx-auto rounded-full flex items-center justify-center mb-3"
+                style={{ background: THEME.red + '15' }}>
+                <AlertTriangle size={24} style={{ color: THEME.red }} />
+              </div>
+              <h3 className="font-bold text-base mb-1" style={{ color: THEME.red }}>เคลียร์ข้อมูลทั้งหมด?</h3>
+              <p className="text-xs mb-2" style={{ color: THEME.slate }}>
+                จะลบ <span className="font-bold" style={{ color: THEME.charcoal }}>ผู้ลงทะเบียนทั้งหมด {users.length} คน</span>
+                {' '}พร้อมเช็คอินทุกรายการ และรีเซ็ตสถิติฐาน + ตัวนับ ID กลับเป็น 0
+              </p>
+              <div className="rounded-lg p-2 mb-4 text-[11px] font-semibold"
+                style={{ background: THEME.red + '12', color: THEME.red }}>
+                ⚠ ใช้สำหรับเคลียร์ข้อมูลทดสอบก่อนใช้งานจริง · กู้คืนไม่ได้
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => setShowClearAll(false)} disabled={busy}
+                  className="flex-1 py-2.5 rounded-lg font-semibold text-sm transition disabled:opacity-50 hover:bg-gray-100"
+                  style={{ color: THEME.slate, border: `1px solid ${THEME.border}` }}>
+                  ยกเลิก
+                </button>
+                <button onClick={handleClearAll} disabled={busy}
+                  className="flex-1 py-2.5 rounded-lg font-bold text-sm text-white transition disabled:opacity-50"
+                  style={{ background: THEME.red }}>
+                  {busy ? 'กำลังเคลียร์...' : 'เคลียร์ทั้งหมด'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

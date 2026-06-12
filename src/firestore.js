@@ -248,6 +248,73 @@ export async function recomputeStationStats(stationId) {
   return { count, sum, avg, removedOrphans: orphanDocs.length };
 }
 
+// ============ ✨ DELETE USER - ลบ user + checkins ที่เกี่ยวข้อง ✨ ============
+
+// ลบ user 1 คน พร้อม checkins ของเขา และปรับสถิติฐานให้ถูกต้อง
+export async function deleteUser(userId) {
+  // 1. หา checkins ทั้งหมดของ user นี้
+  const q = query(collection(db, 'checkins'), where('userId', '==', userId));
+  const snap = await getDocs(q);
+  const affectedStations = new Set();
+
+  // 2. ลบ checkins ทีละอัน
+  for (const docSnap of snap.docs) {
+    affectedStations.add(docSnap.data().stationId);
+    await deleteDoc(docSnap.ref);
+  }
+
+  // 3. ลบตัว user
+  await deleteDoc(doc(db, 'users', userId));
+
+  // 4. คำนวณสถิติฐานที่ได้รับผลกระทบใหม่ (ตัด orphan checkin ออก)
+  for (const stationId of affectedStations) {
+    await recomputeStationStats(stationId);
+  }
+
+  return { removedCheckins: snap.docs.length };
+}
+
+// ลบ user ทั้งหมด + checkins ทั้งหมด (เคลียร์ข้อมูลก่อนใช้จริง)
+export async function clearAllUsers() {
+  // ลบ checkins ทั้งหมด
+  const checkinsSnap = await getDocs(collection(db, 'checkins'));
+  for (const docSnap of checkinsSnap.docs) {
+    await deleteDoc(docSnap.ref);
+  }
+
+  // ลบ users ทั้งหมด
+  const usersSnap = await getDocs(collection(db, 'users'));
+  for (const docSnap of usersSnap.docs) {
+    await deleteDoc(docSnap.ref);
+  }
+
+  // รีเซ็ตสถิติฐานทั้งหมดเป็น 0
+  for (const st of STATIONS) {
+    try {
+      await updateDoc(doc(db, 'stations', String(st.id)), {
+        totalCheckins: 0,
+        ratingSum: 0,
+        avgRating: 0,
+        lastUpdated: new Date().toISOString()
+      });
+    } catch (e) {
+      console.error(`Failed to reset station ${st.id}:`, e);
+    }
+  }
+
+  // รีเซ็ตตัวนับ user ID กลับเป็น 0
+  try {
+    await setDoc(doc(db, 'counters', 'users'), { count: 0 });
+  } catch (e) {
+    console.error('Failed to reset user counter:', e);
+  }
+
+  return {
+    removedUsers: usersSnap.docs.length,
+    removedCheckins: checkinsSnap.docs.length
+  };
+}
+
 // ============ ✨✨ DRAW WINNERS - บันทึกการสุ่มถาวร ✨✨ ============
 
 // บันทึกผู้โชคดี 1 คนลง Firestore

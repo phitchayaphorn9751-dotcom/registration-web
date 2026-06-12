@@ -55,20 +55,19 @@ export function WelcomeView({ onRegister, onLogin }) {
         </div>
       </div>
 
+      {/* ✨ ปุ่มลงทะเบียน - เด่นสุด (พื้นทึบ charcoal) */}
       <button onClick={onRegister}
         className="w-full py-3.5 sm:py-4 rounded-2xl text-white font-bold flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition card-shadow text-sm sm:text-base mb-3"
         style={{ background: THEME.charcoal }}>
         ลงทะเบียนเข้างาน <ArrowRight size={18} />
       </button>
 
-      <div className="text-center text-sm mb-6 sm:mb-8" style={{ color: THEME.slate }}>
-        เคยลงทะเบียนแล้ว?{' '}
-        <button onClick={onLogin}
-          className="font-bold hover:underline inline-flex items-center gap-1"
-          style={{ color: THEME.purple }}>
-          <LogIn size={13} /> กรอกเบอร์เพื่อเข้าระบบ
-        </button>
-      </div>
+      {/* ✨ ปุ่มเข้าสู่ระบบ - ขนาดเท่ากัน แต่ใช้ขอบ outline สีม่วง (รองกว่า) */}
+      <button onClick={onLogin}
+        className="w-full py-3.5 sm:py-4 rounded-2xl font-bold flex items-center justify-center gap-2 hover:bg-purple-50 active:scale-[0.99] transition text-sm sm:text-base mb-6 sm:mb-8"
+        style={{ background: THEME.surface, color: THEME.purple, border: `2px solid ${THEME.purple}` }}>
+        <LogIn size={18} /> เข้าสู่ระบบ (เคยลงทะเบียนแล้ว)
+      </button>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 sm:mt-8">
         {[
