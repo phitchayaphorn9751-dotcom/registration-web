@@ -531,118 +531,103 @@ export function CheckinView({ station, existing, onSubmit, onCancel, loading }) 
 }
 
 // ============ ✨✨ QR Scanner - SIMPLE VERSION (เหมือนเวอร์ชั่นที่เคย work) ✨✨ ============
+// ============ ✨✨ QR Scanner - ใช้ html5-qrcode รองรับทุกอุปกรณ์ + iOS ✨✨ ============
 export function ScannerView({ stations, onDetect, onCancel }) {
-  const videoRef = useRef(null);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('กำลังเปิดกล้อง...');
-  const streamRef = useRef(null);
-  const rafRef = useRef(null);
-  const detectorRef = useRef(null);
+  const scannerRef = useRef(null);
   const stoppedRef = useRef(false);
+  const containerId = 'qr-scanner-container';
 
   useEffect(() => {
-    let stopped = false;
+    stoppedRef.current = false;
 
-    const start = async () => {
-      try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          setError('เบราว์เซอร์ไม่รองรับการใช้กล้อง');
-          return;
-        }
+    // ✨ Import dynamically เพื่อไม่บล็อก SSR
+    import('html5-qrcode').then(({ Html5Qrcode }) => {
+      if (stoppedRef.current) return;
 
-        if ('BarcodeDetector' in window) {
-          detectorRef.current = new window.BarcodeDetector({ formats: ['qr_code'] });
-        }
+      const scanner = new Html5Qrcode(containerId, {
+        verbose: false,
+      });
+      scannerRef.current = scanner;
 
-        // ✨ ใช้ constraint แบบเรียบที่สุด - เหมือนเวอร์ชั่นเก่าที่เคย work
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' }
-        });
+      const handleResult = (text) => {
+        if (stoppedRef.current) return;
 
-        streamRef.current = stream;
-        stoppedRef.current = false;
-
-        if (videoRef.current && !stopped) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
-          setStatus(detectorRef.current
-            ? 'ส่อง QR Code ของฐานในกรอบ'
-            : 'กล้องเปิด · กรุณาใช้กล้องที่รองรับ QR scanner');
-        }
-
-        if (detectorRef.current) scanLoop();
-      } catch (e) {
-        console.error('Camera error:', e);
-
-        if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') {
-          setError('คุณไม่ได้อนุญาตให้ใช้กล้อง · กรุณารีเฟรชหน้าและอนุญาตใหม่');
-        } else if (e.name === 'NotFoundError' || e.name === 'DevicesNotFoundError') {
-          setError('ไม่พบกล้องในอุปกรณ์นี้');
-        } else if (e.name === 'NotReadableError') {
-          setError('กล้องถูกใช้งานโดยแอปอื่น กรุณาปิดและลองใหม่');
-        } else if (e.name === 'OverconstrainedError') {
-          // ✨ ลอง fallback - ไม่ระบุ facingMode
-          try {
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-            streamRef.current = stream;
-            if (videoRef.current && !stopped) {
-              videoRef.current.srcObject = stream;
-              await videoRef.current.play();
-              setStatus('ส่อง QR Code ของฐานในกรอบ');
-              if (detectorRef.current) scanLoop();
-            }
-          } catch (e2) {
-            setError('ไม่สามารถเปิดกล้องได้: ' + e2.message);
-          }
-        } else {
-          setError('ไม่สามารถเปิดกล้องได้: ' + (e.message || 'ลองรีเฟรชหน้า'));
-        }
-      }
-    };
-
-    const scanLoop = async () => {
-      if (stoppedRef.current || !videoRef.current) return;
-      try {
-        if (detectorRef.current && videoRef.current.readyState === 4) {
-          const codes = await detectorRef.current.detect(videoRef.current);
-          if (codes.length > 0) {
-            handleResult(codes[0].rawValue);
+        // ลอง parse URL ที่มี ?station=N
+        try {
+          const url = new URL(text);
+          const stationId = parseInt(url.searchParams.get('station'));
+          if (stationId && stations.find(s => s.id === stationId)) {
+            stoppedRef.current = true;
+            scanner.stop().catch(() => {}).finally(() => onDetect(stationId));
             return;
           }
-        }
-      } catch {}
-      rafRef.current = requestAnimationFrame(scanLoop);
-    };
+        } catch {}
 
-    const handleResult = (text) => {
-      stoppedRef.current = true;
-      try {
-        const url = new URL(text);
-        const stationId = parseInt(url.searchParams.get('station'));
-        if (stationId && stations.find(s => s.id === stationId)) {
-          onDetect(stationId);
+        // ลอง parse เป็นตัวเลขฐาน
+        const num = parseInt(text);
+        if (num && stations.find(s => s.id === num)) {
+          stoppedRef.current = true;
+          scanner.stop().catch(() => {}).finally(() => onDetect(num));
           return;
         }
-      } catch {}
-      const num = parseInt(text);
-      if (num && stations.find(s => s.id === num)) {
-        onDetect(num);
-        return;
-      }
-      setError('QR Code นี้ไม่ใช่ของฐานกิจกรรม กรุณาลองใหม่');
-      stoppedRef.current = false;
-      scanLoop();
-    };
 
-    start();
+        // QR ไม่ตรง - แสดง warning แต่สแกนต่อ
+        setStatus('⚠ QR นี้ไม่ใช่ของฐานกิจกรรม · ลองสแกนใหม่');
+      };
+
+      const config = {
+        fps: 10,
+        qrbox: { width: 250, height: 250 },
+        aspectRatio: 1.0,
+        disableFlip: false,
+      };
+
+      scanner.start(
+        { facingMode: 'environment' },
+        config,
+        handleResult,
+        () => {} // ignore parse errors - happens constantly
+      ).then(() => {
+        if (!stoppedRef.current) {
+          setStatus('ส่อง QR Code ของฐานในกรอบ');
+        }
+      }).catch((err) => {
+        console.error('Scanner start error:', err);
+
+        if (err.toString().includes('Permission') || err.toString().includes('NotAllowed')) {
+          setError('คุณไม่ได้อนุญาตให้ใช้กล้อง · กรุณาอนุญาตและรีเฟรช');
+        } else if (err.toString().includes('NotFound')) {
+          setError('ไม่พบกล้องในอุปกรณ์นี้');
+        } else if (err.toString().includes('NotReadable')) {
+          setError('กล้องถูกใช้งานโดยแอปอื่น');
+        } else {
+          // ลอง fallback ไม่ระบุ facingMode
+          scanner.start(
+            { facingMode: 'user' },
+            config,
+            handleResult,
+            () => {}
+          ).then(() => {
+            if (!stoppedRef.current) setStatus('ส่อง QR Code ของฐานในกรอบ');
+          }).catch((e2) => {
+            setError('ไม่สามารถเปิดกล้องได้: ' + (e2.message || err.message || 'ลองรีเฟรช'));
+          });
+        }
+      });
+    }).catch((err) => {
+      console.error('Failed to load scanner library:', err);
+      setError('ไม่สามารถโหลดไลบรารีสแกน QR');
+    });
 
     return () => {
-      stopped = true;
       stoppedRef.current = true;
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(t => t.stop());
-        streamRef.current = null;
+      if (scannerRef.current) {
+        try {
+          scannerRef.current.stop().catch(() => {});
+        } catch {}
+        scannerRef.current = null;
       }
     };
   }, [onDetect, stations]);
@@ -661,8 +646,11 @@ export function ScannerView({ stations, onDetect, onCancel }) {
         </div>
 
         <div className="relative bg-black aspect-square">
-          <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
-          <div className="absolute inset-8 rounded-2xl pointer-events-none" style={{ border: `2px solid rgba(255,255,255,0.5)` }}>
+          {/* ✨ html5-qrcode จะ inject video element ในนี้ */}
+          <div id={containerId} className="w-full h-full" style={{ minHeight: '300px' }} />
+
+          {/* Overlay - decorative frame */}
+          <div className="absolute inset-8 rounded-2xl pointer-events-none z-10" style={{ border: `2px solid rgba(255,255,255,0.5)` }}>
             <div className="absolute -top-0.5 -left-0.5 w-8 h-8 border-t-[3px] border-l-[3px] rounded-tl-2xl" style={{ borderColor: THEME.purple }} />
             <div className="absolute -top-0.5 -right-0.5 w-8 h-8 border-t-[3px] border-r-[3px] rounded-tr-2xl" style={{ borderColor: THEME.purple }} />
             <div className="absolute -bottom-0.5 -left-0.5 w-8 h-8 border-b-[3px] border-l-[3px] rounded-bl-2xl" style={{ borderColor: THEME.purple }} />
