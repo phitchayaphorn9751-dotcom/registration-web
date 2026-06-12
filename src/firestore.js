@@ -257,6 +257,7 @@ export async function saveDrawWinner(user) {
     userName: user.name || user.parentName || user.studentName || '',
     userPhone: user.phone || '',
     userRole: user.role || '',
+    userRoleOther: user.roleOther || '',
     userMajor: user.major || '',
     userProvince: user.province || '',
     time: new Date().toISOString()

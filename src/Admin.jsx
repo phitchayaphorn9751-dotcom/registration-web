@@ -20,14 +20,16 @@ function getDisplayName(user) {
 }
 function getRoleLabel(user) {
   if (user.role === 'parent') return 'ผู้ปกครอง';
-  if (user.role === 'student') return 'นักเรียน';
+  if (user.role === 'student') return 'นักศึกษา';
+  if (user.role === 'other') return user.roleOther ? user.roleOther : 'อื่นๆ';
   if (user.parentName) return 'ผู้ปกครอง';
-  if (user.studentName) return 'นักเรียน';
+  if (user.studentName) return 'นักศึกษา';
   return '-';
 }
 function getRoleEmoji(user) {
   if (user.role === 'parent' || user.parentName) return '👨‍👩‍👧';
   if (user.role === 'student' || user.studentName) return '🎓';
+  if (user.role === 'other') return '👤';
   return '👤';
 }
 
@@ -195,7 +197,7 @@ async function exportToExcel(users, checkins, eligible, winners) {
     const sheet2 = XLSX.utils.aoa_to_sheet([['ลำดับ', 'ID', 'ชื่อ-นามสกุล', 'บทบาท', 'เบอร์โทร', 'สาขา', 'จังหวัด', 'ลงทะเบียนเมื่อ', 'จำนวนฐานที่เช็คอิน', 'คะแนนเฉลี่ยที่ให้'], ...sheet2Rows]);
 
     const sheet3Rows = winners.map((w, i) => [i + 1, w.userId || '', w.userName || '',
-      w.userRole === 'parent' ? 'ผู้ปกครอง' : w.userRole === 'student' ? 'นักเรียน' : '-',
+      w.userRole === 'parent' ? 'ผู้ปกครอง' : w.userRole === 'student' ? 'นักศึกษา' : w.userRole === 'other' ? (w.userRoleOther || 'อื่นๆ') : '-',
       w.userPhone || '', w.userMajor || '', w.userProvince || '',
       w.time ? new Date(w.time).toLocaleString('th-TH') : '']);
 

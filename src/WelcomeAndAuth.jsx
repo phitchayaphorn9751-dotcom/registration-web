@@ -171,6 +171,7 @@ export function RegisterModal({ onClose, onSubmit, loading }) {
     name: '',
     phone: '',
     role: '',
+    roleOther: '',
     major: '',
     province: ''
   });
@@ -181,6 +182,7 @@ export function RegisterModal({ onClose, onSubmit, loading }) {
     if (!form.name.trim()) e.name = 'กรุณากรอกชื่อ-นามสกุล';
     if (!form.phone.trim() || !/^[0-9]{9,10}$/.test(form.phone.replace(/-/g, ''))) e.phone = 'เบอร์ไม่ถูกต้อง';
     if (!form.role) e.role = 'กรุณาเลือกบทบาท';
+    if (form.role === 'other' && !form.roleOther.trim()) e.roleOther = 'กรุณาระบุบทบาท';
     if (!form.major) e.major = 'กรุณาเลือกสาขา';
     if (!form.province.trim()) {
       e.province = 'กรุณาเลือกจังหวัด';
@@ -231,10 +233,11 @@ export function RegisterModal({ onClose, onSubmit, loading }) {
             </FormField>
 
             <FormField label="บทบาท" icon={<Users size={12} />} error={errors.role} required>
-              <div className="flex gap-4 pt-0.5">
+              <div className="flex flex-wrap gap-4 pt-0.5">
                 {[
                   { value: 'parent', label: 'ผู้ปกครอง' },
-                  { value: 'student', label: 'นักเรียน' },
+                  { value: 'student', label: 'นักศึกษา' },
+                  { value: 'other', label: 'อื่นๆ' },
                 ].map(r => (
                   <label key={r.value}
                     className="flex items-center gap-1.5 cursor-pointer select-none">
@@ -250,6 +253,21 @@ export function RegisterModal({ onClose, onSubmit, loading }) {
                   </label>
                 ))}
               </div>
+
+              {/* ✨ ช่องระบุ "อื่นๆ" - แสดงเมื่อเลือก other */}
+              {form.role === 'other' && (
+                <input
+                  value={form.roleOther}
+                  onChange={e => setForm({...form, roleOther: e.target.value})}
+                  className="form-input mt-2"
+                  placeholder="โปรดระบุบทบาท เช่น ครู, พี่เลี้ยง, ญาติ"
+                  maxLength={50}
+                  style={{ fontSize: '13px' }}
+                />
+              )}
+              {errors.roleOther && form.role === 'other' && (
+                <p className="text-xs mt-1" style={{ color: THEME.red }}>⚠ {errors.roleOther}</p>
+              )}
             </FormField>
           </FormSection>
 
@@ -274,6 +292,23 @@ export function RegisterModal({ onClose, onSubmit, loading }) {
               />
             </FormField>
           </FormSection>
+
+          {/* ✨ PDPA Consent - หมายเหตุการเก็บข้อมูล */}
+          <div className="rounded-lg p-2.5 mt-2"
+            style={{
+              background: THEME.bgSoft,
+              border: `1px dashed ${THEME.border}`
+            }}>
+            <div className="flex items-start gap-1.5">
+              <span style={{ color: THEME.slate, fontSize: '11px' }}>🔒</span>
+              <div className="text-[10px] leading-relaxed" style={{ color: THEME.slate }}>
+                <span className="font-bold" style={{ color: THEME.charcoal }}>หมายเหตุ:</span>{' '}
+                ระบบจะเก็บข้อมูลส่วนบุคคลของท่าน (ชื่อ, เบอร์โทร, สาขา, จังหวัด)
+                เพื่อใช้ในการจัดกิจกรรมและประกาศผลรางวัลเท่านั้น
+                ข้อมูลของท่านจะถูกเก็บเป็นความลับและไม่นำไปเผยแพร่
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="p-2 flex gap-2 shrink-0"
@@ -286,7 +321,7 @@ export function RegisterModal({ onClose, onSubmit, loading }) {
           <button onClick={submit} disabled={loading}
             className="flex-1 py-2 rounded-lg text-white font-bold text-sm hover:opacity-95 active:scale-[0.99] transition disabled:opacity-50 card-shadow"
             style={{ background: THEME.charcoal }}>
-            {loading ? 'กำลังบันทึก...' : 'ลงทะเบียน →'}
+            {loading ? 'กำลังบันทึก...' : 'ยอมรับ & ลงทะเบียน →'}
           </button>
         </div>
       </div>
