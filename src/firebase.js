@@ -14,11 +14,8 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-// บังคับใช้ long-polling เต็มรูปแบบ
-// แก้ปัญหา "Unknown SID" / "client is offline" / 400 ที่ Listen stream
-// ซึ่งเกิดจาก network/proxy/firewall ตัดการเชื่อมต่อ WebChannel
+// ✨ Auto-detect long-polling - เร็วขึ้นมาก!
+// ใช้ WebSocket เมื่อ network ปกติ → fallback ไป long-polling เมื่อเจอ proxy
 export const db = initializeFirestore(app, {
-  experimentalForceLongPolling: true,
-  experimentalAutoDetectLongPolling: false,
-  useFetchStreams: false,
+  experimentalAutoDetectLongPolling: true,
 });
